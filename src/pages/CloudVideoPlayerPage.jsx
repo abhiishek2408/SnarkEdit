@@ -32,7 +32,6 @@ import {
   ChevronRight,
   Edit3,
   Globe,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
@@ -67,35 +66,30 @@ const PLATFORM_META = {
     label: 'TeraBox',
     color: '#2563eb',
     bg: 'rgba(37, 99, 235, 0.14)',
-    hint: 'Supports terabox.com, 1024terabox.com, teraboxapp.com, teraboxlink.com, nephobox.com & mirrors',
   },
   flezen: {
     id: 'flezen',
     label: 'Flezen',
     color: '#8b5cf6',
     bg: 'rgba(139, 92, 246, 0.14)',
-    hint: 'Supports flezen.com/s/... video & file share links',
   },
   filenext: {
     id: 'filenext',
     label: 'FileNext',
     color: '#0d9488',
     bg: 'rgba(13, 148, 136, 0.14)',
-    hint: 'Supports filenext.com / filenext.io / filenext.app share & stream links',
   },
   direct: {
     id: 'direct',
     label: 'Direct Stream',
     color: '#16a34a',
     bg: 'rgba(22, 163, 74, 0.14)',
-    hint: 'Direct .mp4, .webm, .mov, .m4v, .mkv, or .m3u8 media URL',
   },
   other: {
     id: 'other',
     label: 'Web Link',
     color: '#64748b',
     bg: 'rgba(100, 116, 139, 0.14)',
-    hint: 'External web video or share URL',
   },
 };
 
@@ -149,7 +143,7 @@ const isDirectMediaUrl = (urlString) => {
 const parseVideoLink = (rawInput) => {
   const normalizedUrl = extractFirstUrl(rawInput);
   if (!normalizedUrl) {
-    return { valid: false, error: 'Please paste a valid TeraBox, Flezen, FileNext, or video URL.' };
+    return { valid: false, error: 'Please paste a valid TeraBox, Flezen, FileNext, or direct video URL.' };
   }
 
   let parsed;
@@ -197,9 +191,7 @@ const parseVideoLink = (rawInput) => {
       shareId = pathParts[pathParts.length - 1];
     }
     if (shareId) {
-      alternates = [
-        { label: 'flezen.com/s/', url: `https://flezen.com/s/${shareId}` },
-      ];
+      alternates = [{ label: 'flezen.com/s/', url: `https://flezen.com/s/${shareId}` }];
     }
   } else if (FILENEXT_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`)) || host.includes('filenext')) {
     platform = 'filenext';
@@ -212,19 +204,13 @@ const parseVideoLink = (rawInput) => {
     shareId = pathParts[pathParts.length - 1] || 'stream';
   }
 
-  // Note: If direct media file URL is hosted on any platform, keep direct flag too
-  const directMedia = isDirectMediaUrl(normalizedUrl);
-  if (directMedia && platform !== 'direct') {
-    // keep platform brand while marking direct playable
-  }
-
   return {
     valid: true,
     url: normalizedUrl,
     host,
     platform,
     shareId,
-    isDirectMedia: directMedia,
+    isDirectMedia: isDirectMediaUrl(normalizedUrl),
     alternates,
   };
 };
@@ -244,7 +230,6 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
   const [linkInput, setLinkInput] = useState('');
   const [directStreamInput, setDirectStreamInput] = useState('');
   const [activeEntry, setActiveEntry] = useState(null);
-  const [viewMode, setViewMode] = useState('auto'); // 'auto' | 'player' | 'embed' | 'launcher'
   const [theaterMode, setTheaterMode] = useState(false);
 
   // Player state
@@ -292,7 +277,6 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
   const [error, setError] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
   const [copiedKey, setCopiedKey] = useState('');
-  const [iframeKey, setIframeKey] = useState(0);
 
   useEffect(() => {
     try {
@@ -394,14 +378,12 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
               : item
           )
         );
-        setViewMode('player');
-        setResolveNote('Stream URL resolved from your endpoint.');
+        setResolveNote('Direct video stream resolved and loaded into HTML5 player.');
         return resolvedStream;
-      } else {
-        setResolveNote(data.message || 'Resolver responded without a direct stream URL. Use Open Link or Embed.');
       }
+      setResolveNote(data.message || 'Resolver responded without a direct stream URL.');
     } catch (err) {
-      setResolveNote(`Resolver note: ${err.message}`);
+      setResolveNote(`Resolver error: ${err.message}`);
     } finally {
       setIsResolving(false);
     }
@@ -439,17 +421,7 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
 
     setActiveEntry(entry);
     setDirectStreamInput(entry.streamUrl || '');
-    setIframeKey((k) => k + 1);
 
-    if (entry.streamUrl) {
-      setViewMode('player');
-    } else if (options.preferredMode) {
-      setViewMode(options.preferredMode);
-    } else {
-      setViewMode('embed');
-    }
-
-    // Save to top of history if new or update timestamp
     setSavedLinks((prev) => {
       const filtered = prev.filter((item) => item.url !== entry.url);
       return [entry, ...filtered].slice(0, 60);
@@ -485,7 +457,7 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
     if (!activeEntry) return;
     const stream = extractFirstUrl(directStreamInput);
     if (!stream) {
-      setPlayerError('Please enter a valid direct stream URL (.mp4, .webm, etc.).');
+      setPlayerError('Please enter a valid direct stream URL (.mp4, .webm, .m3u8, or CDN video link).');
       return;
     }
     setPlayerError('');
@@ -493,8 +465,7 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
     setSavedLinks((prev) =>
       prev.map((item) => (item.id === activeEntry.id ? { ...item, streamUrl: stream } : item))
     );
-    setViewMode('player');
-    showToast('Loaded stream into built-in player.');
+    showToast('Direct video stream loaded.');
   };
 
   const handleBatchAdd = () => {
@@ -646,14 +617,6 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
   };
 
   const activePlatformInfo = activeEntry ? PLATFORM_META[activeEntry.platform] || PLATFORM_META.other : null;
-  const effectiveMode =
-    viewMode === 'player' && activeEntry?.streamUrl
-      ? 'player'
-      : viewMode === 'launcher'
-      ? 'launcher'
-      : activeEntry?.streamUrl && viewMode === 'auto'
-      ? 'player'
-      : 'embed';
 
   return (
     <div className="app-container reducer-page pdf-tool-page video-opener-page">
@@ -665,13 +628,13 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
           <div className="reducer-heading">
             <div>
               <p>Cloud Media Tools</p>
-              <h1>TeraBox, Flezen & FileNext Video Opener</h1>
+              <h1>TeraBox, Flezen & FileNext Video Player</h1>
             </div>
             <MonitorPlay size={34} className="desktop-only" />
           </div>
 
           <p className="pdf-stacker-intro" style={{ textAlign: 'center', maxWidth: '680px', margin: '0 auto 1.25rem' }}>
-            Paste any TeraBox, Flezen, FileNext, or direct video link to inspect, queue, embed, or open cleanly.
+            Play direct video streams in-page or launch TeraBox, Flezen & FileNext links directly without website frames.
           </p>
 
           {/* Main Link Bar */}
@@ -683,7 +646,7 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
                   type="text"
                   value={linkInput}
                   onChange={(e) => setLinkInput(e.target.value)}
-                  placeholder="Paste TeraBox (terabox.com/s/...), Flezen (flezen.com/s/...), FileNext, or direct MP4 link..."
+                  placeholder="Paste direct .mp4 / stream URL, or TeraBox, Flezen, FileNext link..."
                   aria-label="Paste video link"
                 />
                 {linkInput && (
@@ -712,7 +675,7 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
 
                 <button type="submit" className="btn-primary video-open-submit-btn">
                   <Play size={16} />
-                  <span>Open Video</span>
+                  <span>Load Video</span>
                 </button>
               </div>
             </form>
@@ -730,7 +693,7 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
                   <Video size={13} /> FileNext
                 </span>
                 <span className="video-platform-chip" style={{ color: PLATFORM_META.direct.color, background: PLATFORM_META.direct.bg }}>
-                  <Sparkles size={13} /> MP4 / WebM / Stream
+                  <Sparkles size={13} /> Direct MP4 / WebM
                 </span>
               </div>
 
@@ -749,7 +712,7 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
                   onClick={() => setShowResolverSettings((v) => !v)}
                 >
                   <Sliders size={14} />
-                  <span>Stream Resolver</span>
+                  <span>Stream Resolver API</span>
                 </button>
               </div>
             </div>
@@ -757,9 +720,9 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
             {showResolverSettings && (
               <div className="video-resolver-drawer">
                 <div className="video-resolver-header">
-                  <strong>Optional Custom Stream Resolver API</strong>
+                  <strong>Custom Stream Resolver API (Required to Auto-Play Share Links Inline)</strong>
                   <span>
-                    Cloud hosts (TeraBox, Flezen, FileNext) return share webpages rather than raw `.mp4` streams. Connect your own resolver API or local server to auto-extract direct streams.
+                    TeraBox, Flezen, and FileNext share links do not expose raw `.mp4` streams directly to browser JS due to CORS, signed tokens, and auth/anti-bot checks. Connect your own resolver/debrid API returning JSON <code>{`{ "streamUrl": "..." }`}</code> to play those links straight inside the HTML5 player.
                   </span>
                 </div>
                 <div className="video-resolver-row">
@@ -767,7 +730,7 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
                     type="url"
                     value={resolverEndpoint}
                     onChange={(e) => setResolverEndpoint(e.target.value)}
-                    placeholder="e.g. http://localhost:3001/resolve-video?url={url}"
+                    placeholder="e.g. https://your-api.example.com/resolve?url={url}"
                   />
                   {resolverEndpoint && (
                     <button
@@ -797,12 +760,10 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
             )}
           </div>
 
-          {/* Workspace Layout: Sidebar Queue + Cinema Stage */}
+          {/* Workspace Layout: Sidebar Queue + Direct Video Stage */}
           <div className={`video-workspace-layout ${theaterMode ? 'theater' : ''}`}>
-            {/* Left Sidebar: Saved Queue & Link Info */}
             {!theaterMode && (
               <aside className="video-sidebar">
-                {/* Active Link Details Card */}
                 {activeEntry && (
                   <div className="reducer-panel pdf-remove-card">
                     <div className="video-active-meta-head">
@@ -827,24 +788,23 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
                       <span title={activeEntry.url}>{activeEntry.host}</span>
                     </div>
 
-                    {/* Quick Open Actions */}
                     <div className="video-launcher-grid">
                       <button
                         type="button"
                         className="btn-primary video-action-full"
-                        onClick={() => openInNewTab(activeEntry.url)}
+                        onClick={() => openInNewTab(activeEntry.streamUrl || activeEntry.url)}
                       >
                         <ExternalLink size={15} />
-                        <span>Open Original Page</span>
+                        <span>{activeEntry.streamUrl ? 'Open Direct Video Tab' : 'Open Link in New Tab'}</span>
                       </button>
 
                       <button
                         type="button"
                         className="pdf-remove-quick-btn"
-                        onClick={() => openPopoutWindow(activeEntry.url)}
+                        onClick={() => openPopoutWindow(activeEntry.streamUrl || activeEntry.url)}
                       >
                         <Maximize2 size={14} />
-                        <span>Popout Window</span>
+                        <span>Popout</span>
                       </button>
 
                       <button
@@ -860,18 +820,17 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
                       <button
                         type="button"
                         className="pdf-remove-quick-btn"
-                        onClick={() => copyText(activeEntry.url, 'active-url')}
+                        onClick={() => copyText(activeEntry.streamUrl || activeEntry.url, 'active-url')}
                       >
                         {copiedKey === 'active-url' ? <Check size={14} /> : <Copy size={14} />}
-                        <span>{copiedKey === 'active-url' ? 'Copied!' : 'Copy Link'}</span>
+                        <span>{copiedKey === 'active-url' ? 'Copied!' : 'Copy URL'}</span>
                       </button>
                     </div>
 
-                    {/* TeraBox Mirror Switcher */}
                     {activeEntry.alternates?.length > 0 && (
                       <div className="video-mirrors-box">
                         <span className="video-mirrors-label">
-                          <Globe size={12} /> Try Mirror Domains:
+                          <Globe size={12} /> Open Mirror Domains:
                         </span>
                         <div className="video-mirrors-list">
                           {activeEntry.alternates.map((alt) => (
@@ -879,10 +838,8 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
                               key={alt.url}
                               type="button"
                               className="video-mirror-btn"
-                              onClick={() => {
-                                setLinkInput(alt.url);
-                                loadVideoLink(alt.url, { title: activeEntry.title });
-                              }}
+                              onClick={() => openInNewTab(alt.url)}
+                              title={`Open ${alt.url} directly`}
                             >
                               {alt.label}
                             </button>
@@ -916,7 +873,6 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
                     )}
                   </div>
 
-                  {/* Filter Tabs */}
                   <div className="video-filter-pills">
                     {[
                       ['all', 'All'],
@@ -952,7 +908,7 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
                     <div className="video-queue-empty">
                       <Film size={24} opacity={0.4} />
                       <p>No links in this list yet.</p>
-                      <span>Paste any TeraBox, Flezen, or FileNext link above to save it here automatically.</span>
+                      <span>Paste any video link above to save it here automatically.</span>
                     </div>
                   ) : (
                     <div className="video-queue-list">
@@ -1006,7 +962,7 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
                                 <button
                                   type="button"
                                   title="Open in new tab"
-                                  onClick={() => openInNewTab(item.url)}
+                                  onClick={() => openInNewTab(item.streamUrl || item.url)}
                                 >
                                   <ExternalLink size={12} />
                                 </button>
@@ -1030,41 +986,17 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
               </aside>
             )}
 
-            {/* Right Main Cinema Stage */}
+            {/* Right Main Direct Video Stage (No Website Iframe) */}
             <section className="reducer-panel video-stage-panel" ref={stageRef}>
-              {/* Stage Top Controls */}
               <div className="video-stage-toolbar">
-                <div className="video-mode-tabs">
-                  <button
-                    type="button"
-                    className={effectiveMode === 'player' ? 'active' : ''}
-                    onClick={() => setViewMode('player')}
-                    disabled={!activeEntry}
-                    title="Play direct or resolved stream in HTML5 player"
-                  >
-                    <Play size={14} />
-                    <span>HTML5 Player</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={effectiveMode === 'embed' ? 'active' : ''}
-                    onClick={() => setViewMode('embed')}
-                    disabled={!activeEntry}
-                    title="Attempt to preview share page in embedded frame"
-                  >
-                    <MonitorPlay size={14} />
-                    <span>Embed Frame</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={effectiveMode === 'launcher' ? 'active' : ''}
-                    onClick={() => setViewMode('launcher')}
-                    disabled={!activeEntry}
-                    title="Open link options and launcher card"
-                  >
-                    <ExternalLink size={14} />
-                    <span>Launcher</span>
-                  </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <Play size={16} style={{ color: 'var(--primary)' }} />
+                  <strong style={{ fontSize: '0.92rem' }}>Direct Video Stage</strong>
+                  {activeEntry?.streamUrl && (
+                    <span className="video-platform-pill" style={{ color: '#16a34a', background: 'rgba(22, 163, 74, 0.14)' }}>
+                      Direct Stream Active
+                    </span>
+                  )}
                 </div>
 
                 <div className="video-stage-nav">
@@ -1107,24 +1039,23 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
                 </div>
               </div>
 
-              {/* Cinema Viewport */}
               {!activeEntry ? (
                 <div className="video-stage-empty">
                   <div className="video-stage-empty-icon">
                     <Video size={38} />
                   </div>
-                  <h2>Ready to Open Your Cloud Video</h2>
+                  <h2>Direct Video Player</h2>
                   <p>
-                    Paste a <strong>TeraBox</strong>, <strong>Flezen</strong>, <strong>FileNext</strong>, or direct video link in the box above to load it here.
+                    Paste a direct video link (<code>.mp4</code>, <code>.webm</code>, <code>.mov</code>) to stream right here, or paste a <strong>TeraBox</strong>, <strong>Flezen</strong>, or <strong>FileNext</strong> link to resolve via API or launch directly.
                   </p>
                   <div className="video-supported-examples">
                     <div>
-                      <strong>TeraBox</strong>
-                      <code>https://1024terabox.com/s/...</code>
+                      <strong>Direct Video</strong>
+                      <code>https://.../video.mp4</code>
                     </div>
                     <div>
-                      <strong>Flezen</strong>
-                      <code>https://flezen.com/s/...</code>
+                      <strong>TeraBox / Flezen</strong>
+                      <code>https://1024terabox.com/s/...</code>
                     </div>
                     <div>
                       <strong>FileNext</strong>
@@ -1132,95 +1063,82 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
                     </div>
                   </div>
                 </div>
-              ) : effectiveMode === 'player' ? (
+              ) : activeEntry.streamUrl ? (
                 <div className="video-player-container">
-                  {activeEntry.streamUrl ? (
-                    <>
-                      <div className="video-html5-wrap">
-                        <video
-                          ref={videoRef}
-                          key={activeEntry.streamUrl}
-                          src={activeEntry.streamUrl}
-                          controls
-                          playsInline
-                          loop={isLoop}
-                          onPlay={() => setIsPlaying(true)}
-                          onPause={() => setIsPlaying(false)}
-                          onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-                          onLoadedMetadata={(e) => {
-                            setDuration(e.currentTarget.duration);
-                            e.currentTarget.playbackRate = playbackRate;
-                          }}
-                          onError={() =>
-                            setPlayerError(
-                              'This URL could not be streamed directly inside <video>. It may be an HTML share page, expired token, or unsupported codec—try "Open Original Page" or "Embed Frame".'
-                            )
-                          }
-                        />
-                      </div>
+                  <div className="video-html5-wrap">
+                    <video
+                      ref={videoRef}
+                      key={activeEntry.streamUrl}
+                      src={activeEntry.streamUrl}
+                      controls
+                      autoPlay
+                      playsInline
+                      loop={isLoop}
+                      onPlay={() => setIsPlaying(true)}
+                      onPause={() => setIsPlaying(false)}
+                      onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+                      onLoadedMetadata={(e) => {
+                        setDuration(e.currentTarget.duration);
+                        e.currentTarget.playbackRate = playbackRate;
+                      }}
+                      onError={() =>
+                        setPlayerError(
+                          'Browser could not play this stream URL directly (expired token, CORS block, or non-video URL). Try "Open Direct Video Tab" or "Open in VLC".'
+                        )
+                      }
+                    />
+                  </div>
 
-                      {/* Pro Custom Control Strip */}
-                      <div className="video-pro-controls">
-                        <div className="video-pro-left">
-                          <button type="button" onClick={togglePlay} title={isPlaying ? 'Pause' : 'Play'}>
-                            {isPlaying ? <Pause size={16} /> : <Play size={16} />}
-                          </button>
-                          <button type="button" onClick={() => seekBy(-10)} title="Rewind 10s">
-                            <RotateCcw size={15} />
-                            <span>10s</span>
-                          </button>
-                          <button type="button" onClick={() => seekBy(10)} title="Forward 10s">
-                            <RotateCw size={15} />
-                            <span>10s</span>
-                          </button>
-                          <button type="button" onClick={toggleMute} title={isMuted ? 'Unmute' : 'Mute'}>
-                            {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-                          </button>
-                          <span className="video-time-readout">
-                            {formatTime(currentTime)} / {formatTime(duration)}
-                          </span>
-                        </div>
-
-                        <div className="video-pro-right">
-                          <div className="video-speed-group" role="group" aria-label="Playback speed">
-                            {[0.5, 1, 1.25, 1.5, 2].map((rate) => (
-                              <button
-                                key={rate}
-                                type="button"
-                                className={playbackRate === rate ? 'active' : ''}
-                                onClick={() => changeSpeed(rate)}
-                              >
-                                {rate}x
-                              </button>
-                            ))}
-                          </div>
-                          <button
-                            type="button"
-                            className={isLoop ? 'active' : ''}
-                            onClick={() => setIsLoop((v) => !v)}
-                            title="Toggle Loop"
-                          >
-                            <Repeat size={15} />
-                          </button>
-                          <button type="button" onClick={togglePiP} title="Picture-in-Picture">
-                            <PictureInPicture2 size={15} />
-                          </button>
-                          <button type="button" onClick={toggleFullscreen} title="Fullscreen">
-                            <Maximize2 size={15} />
-                          </button>
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="video-no-direct-stream">
-                      <Film size={32} style={{ color: activePlatformInfo.color }} />
-                      <h3>Direct Stream URL Required for HTML5 Player</h3>
-                      <p>
-                        <strong>{activePlatformInfo.label}</strong> share URLs load a web player page rather than a raw <code>.mp4</code> file.
-                        Paste a direct CDN/stream URL below, or switch to <strong>Embed Frame</strong> / <strong>Open Original Page</strong>.
-                      </p>
+                  <div className="video-pro-controls">
+                    <div className="video-pro-left">
+                      <button type="button" onClick={togglePlay} title={isPlaying ? 'Pause' : 'Play'}>
+                        {isPlaying ? <Pause size={16} /> : <Play size={16} />}
+                      </button>
+                      <button type="button" onClick={() => seekBy(-10)} title="Rewind 10s">
+                        <RotateCcw size={15} />
+                        <span>10s</span>
+                      </button>
+                      <button type="button" onClick={() => seekBy(10)} title="Forward 10s">
+                        <RotateCw size={15} />
+                        <span>10s</span>
+                      </button>
+                      <button type="button" onClick={toggleMute} title={isMuted ? 'Unmute' : 'Mute'}>
+                        {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+                      </button>
+                      <span className="video-time-readout">
+                        {formatTime(currentTime)} / {formatTime(duration)}
+                      </span>
                     </div>
-                  )}
+
+                    <div className="video-pro-right">
+                      <div className="video-speed-group" role="group" aria-label="Playback speed">
+                        {[0.5, 1, 1.25, 1.5, 2].map((rate) => (
+                          <button
+                            key={rate}
+                            type="button"
+                            className={playbackRate === rate ? 'active' : ''}
+                            onClick={() => changeSpeed(rate)}
+                          >
+                            {rate}x
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        className={isLoop ? 'active' : ''}
+                        onClick={() => setIsLoop((v) => !v)}
+                        title="Toggle Loop"
+                      >
+                        <Repeat size={15} />
+                      </button>
+                      <button type="button" onClick={togglePiP} title="Picture-in-Picture">
+                        <PictureInPicture2 size={15} />
+                      </button>
+                      <button type="button" onClick={toggleFullscreen} title="Fullscreen">
+                        <Maximize2 size={15} />
+                      </button>
+                    </div>
+                  </div>
 
                   {playerError && (
                     <div className="reducer-error pdf-remove-alert-box" style={{ marginTop: '0.65rem' }}>
@@ -1229,77 +1147,24 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
                     </div>
                   )}
                 </div>
-              ) : effectiveMode === 'embed' ? (
-                <div className="video-embed-container">
-                  <div className="video-embed-notice">
-                    <div className="video-embed-notice-text">
-                      <ShieldCheck size={16} style={{ color: activePlatformInfo.color, flexShrink: 0 }} />
-                      <span>
-                        Attempting inline frame for <strong>{activeEntry.host}</strong>. If the host blocks embedding or shows a blank box, use the direct launch buttons:
-                      </span>
-                    </div>
-                    <div className="video-embed-notice-actions">
-                      <button
-                        type="button"
-                        className="pdf-remove-quick-btn"
-                        onClick={() => setIframeKey((k) => k + 1)}
-                      >
-                        <RefreshCw size={13} />
-                        <span>Reload</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="pdf-remove-quick-btn"
-                        onClick={() => openPopoutWindow(activeEntry.url)}
-                      >
-                        <Maximize2 size={13} />
-                        <span>Popout</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-primary video-notice-open-btn"
-                        onClick={() => openInNewTab(activeEntry.url)}
-                      >
-                        <ExternalLink size={13} />
-                        <span>Open Tab</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="video-iframe-wrap">
-                    <iframe
-                      key={`${activeEntry.url}-${iframeKey}`}
-                      src={activeEntry.url}
-                      title={activeEntry.title}
-                      allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-                      allowFullScreen
-                      referrerPolicy="no-referrer"
-                    />
-                  </div>
-                </div>
               ) : (
                 <div className="video-launcher-stage">
                   <div className="video-launcher-badge" style={{ color: activePlatformInfo.color, background: activePlatformInfo.bg }}>
-                    {activePlatformInfo.label} Video Ready
+                    {activePlatformInfo.label} Share Link
                   </div>
-                  <h3>{activeEntry.title}</h3>
+                  <h3>Direct `.mp4` Stream Not Found in Share Link</h3>
+                  <p style={{ maxWidth: '540px', margin: 0, fontSize: '0.86rem', color: '#94a3b8', lineHeight: 1.55 }}>
+                    <strong>{activePlatformInfo.label}</strong> share URLs point to a protected webpage rather than a raw video stream (protected by CORS, signed CDN tokens, and auth/anti-bot checks). Paste the resolved stream URL below, connect a Stream Resolver API, or launch the video directly:
+                  </p>
                   <p className="video-launcher-url">{activeEntry.url}</p>
                   <div className="video-launcher-buttons">
                     <button type="button" className="btn-primary" onClick={() => openInNewTab(activeEntry.url)}>
                       <ExternalLink size={17} />
-                      <span>Open in New Tab</span>
+                      <span>Open Directly in New Tab</span>
                     </button>
-                    <button type="button" className="pdf-remove-quick-btn" onClick={() => openPopoutWindow(activeEntry.url)}>
-                      <Maximize2 size={16} />
-                      <span>Open Popout Player</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="pdf-remove-quick-btn"
-                      onClick={() => openInVlc(activeEntry.streamUrl || activeEntry.url)}
-                    >
+                    <button type="button" className="pdf-remove-quick-btn" onClick={() => openInVlc(activeEntry.url)}>
                       <Tv size={16} />
-                      <span>Launch in VLC</span>
+                      <span>Open in VLC</span>
                     </button>
                     <button
                       type="button"
@@ -1307,7 +1172,7 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
                       onClick={() => copyText(activeEntry.url, 'launcher-copy')}
                     >
                       {copiedKey === 'launcher-copy' ? <Check size={16} /> : <Copy size={16} />}
-                      <span>{copiedKey === 'launcher-copy' ? 'Copied' : 'Copy URL'}</span>
+                      <span>{copiedKey === 'launcher-copy' ? 'Copied' : 'Copy Link'}</span>
                     </button>
                   </div>
                 </div>
@@ -1318,18 +1183,18 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
                 <form className="video-direct-stream-bar" onSubmit={handleApplyDirectStream}>
                   <div className="video-direct-stream-label">
                     <Play size={14} />
-                    <span>Direct Stream URL (optional):</span>
+                    <span>Direct Stream URL (`.mp4` / CDN):</span>
                   </div>
                   <input
                     type="url"
                     value={directStreamInput}
                     onChange={(e) => setDirectStreamInput(e.target.value)}
-                    placeholder="Paste resolved .mp4 / CDN stream link to play directly inside the HTML5 player..."
+                    placeholder="Paste direct .mp4 / CDN video stream link to play directly here..."
                   />
                   <div className="video-direct-stream-actions">
                     <button type="submit" className="pdf-remove-quick-btn">
                       <Play size={14} />
-                      <span>Load Stream</span>
+                      <span>Play Stream</span>
                     </button>
                     {resolverEndpoint.trim() && (
                       <button
@@ -1346,9 +1211,7 @@ const CloudVideoPlayerPage = ({ theme, toggleTheme }) => {
                 </form>
               )}
 
-              {resolveNote && (
-                <p className="video-resolve-note">{resolveNote}</p>
-              )}
+              {resolveNote && <p className="video-resolve-note">{resolveNote}</p>}
             </section>
           </div>
         </section>
