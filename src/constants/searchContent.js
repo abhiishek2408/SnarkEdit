@@ -13,6 +13,7 @@ import {
   Scale,
   Shield,
   Sparkles,
+  Video,
 } from 'lucide-react';
 import { TOOLS_DEFS } from './tools';
 
@@ -163,6 +164,13 @@ export const APP_TOOL_LINKS = [
     path: '/organize-pdf',
     icon: ArrowDownUp,
     keywords: ['organize pdf', 'arrange pdf pages', 'reorder pdf pages', 'add pages to pdf', 'insert pages into pdf', 'rotate pdf pages', 'sort pdf pages'],
+  },
+  {
+    title: 'Video Link Opener',
+    description: 'Open, queue, and play TeraBox, Flezen, FileNext, and direct video links.',
+    path: '/video-player',
+    icon: Video,
+    keywords: ['terabox', 'flezen', 'filenext', 'video player', 'open video link', 'terabox player', 'cloud video', 'stream link'],
   },
 ];
 

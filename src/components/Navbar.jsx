@@ -24,6 +24,7 @@ import {
   Wand2,
   Home,
   ArrowDownUp,
+  Video,
 } from 'lucide-react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { APP_TOOL_LINKS, SEARCH_ITEMS } from '../constants/searchContent';
@@ -183,6 +184,8 @@ const Navbar = ({
                 ))}
               </div>
             </details>
+
+            <Link to="/video-player">Video Opener</Link>
 
             <button
               className="icon-btn theme-toggle-btn"
@@ -591,6 +594,30 @@ const Navbar = ({
                   <strong>Enhance Image</strong>
                   <small>Sharpen, color balance & contrast</small>
                 </div>
+              </NavLink>
+            </div>
+          </div>
+
+          {/* Section: Cloud Media Tools */}
+          <div className="mobile-drawer-section">
+            <div className="mobile-drawer-section-title">
+              <Video size={15} />
+              <span>Cloud Video Tools</span>
+            </div>
+            <div className="mobile-drawer-links">
+              <NavLink
+                to="/video-player"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className={({ isActive }) => `mobile-drawer-link ${isActive ? 'active' : ''}`}
+              >
+                <div className="link-icon-wrap" style={{ background: 'rgba(14, 165, 233, 0.12)', color: '#0ea5e9' }}>
+                  <Video size={18} />
+                </div>
+                <div className="link-text-wrap">
+                  <strong>Video Link Opener</strong>
+                  <small>Open TeraBox, Flezen & FileNext links</small>
+                </div>
+                <span className="mobile-badge-new">New</span>
               </NavLink>
             </div>
           </div>

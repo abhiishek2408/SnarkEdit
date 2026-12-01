@@ -13,6 +13,7 @@ import PdfPageSplitterPage from './pages/PdfPageSplitterPage';
 import PdfRemovePagesPage from './pages/PdfRemovePagesPage';
 import EditPdfPage from './pages/EditPdfPage';
 import PdfOrganizePage from './pages/PdfOrganizePage';
+import CloudVideoPlayerPage from './pages/CloudVideoPlayerPage';
 import AppToolRail from './components/AppToolRail';
 
 function App() {
@@ -54,6 +55,10 @@ function App() {
           <Route path="/organize-pdf" element={<PdfOrganizePage theme={theme} toggleTheme={toggleTheme} />} />
           <Route path="/organize-pdf-pages" element={<PdfOrganizePage theme={theme} toggleTheme={toggleTheme} />} />
           <Route path="/arrange-pdf-pages" element={<PdfOrganizePage theme={theme} toggleTheme={toggleTheme} />} />
+          <Route path="/video-player" element={<CloudVideoPlayerPage theme={theme} toggleTheme={toggleTheme} />} />
+          <Route path="/cloud-video-player" element={<CloudVideoPlayerPage theme={theme} toggleTheme={toggleTheme} />} />
+          <Route path="/open-video" element={<CloudVideoPlayerPage theme={theme} toggleTheme={toggleTheme} />} />
+          <Route path="/terabox-player" element={<CloudVideoPlayerPage theme={theme} toggleTheme={toggleTheme} />} />
         </Routes>
         <AppToolRail />
       </>

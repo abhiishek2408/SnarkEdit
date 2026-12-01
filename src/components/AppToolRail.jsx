@@ -34,6 +34,14 @@ const AppToolRail = ({ onHome }) => (
         <span>{tool.title}</span>
       </NavLink>;
     })}
+    <p>VIDEO</p>
+    {APP_TOOL_LINKS.filter((tool) => ['/video-player'].includes(tool.path)).map((tool) => {
+      const ToolIcon = tool.icon;
+      return <NavLink key={tool.path} to={tool.path} title={tool.description}>
+        {ToolIcon && <ToolIcon size={20} strokeWidth={1.8} />}
+        <span>{tool.title}</span>
+      </NavLink>;
+    })}
   </aside>
 );
 

@@ -1911,6 +1911,7 @@ function Dashboard({ theme, toggleTheme, initialStudioMode = false, initialBlank
     { title: 'Edit Photo', description: 'Open the photo editor.', action: () => navigate('/photo-editor'), icon: ImageIcon, color: '#f19036' },
     { title: 'Enhance Photo', description: 'Improve color, light, and sharpness.', path: '/enhance-image', icon: Sparkles, color: '#7852cf' },
     { title: 'Compress Image', description: 'Resize and reduce image file size.', path: '/reduce-image-size', icon: ImageIcon, color: '#3189c5' },
+    { title: 'Video Link Opener', description: 'Open TeraBox, Flezen & FileNext videos by link.', path: '/video-player', icon: Video, color: '#0ea5e9' },
   ];
   const visibleHomeTools = homeQuery.trim()
     ? homeTools.filter((tool) => `${tool.title} ${tool.description}`.toLowerCase().includes(homeQuery.trim().toLowerCase()))
